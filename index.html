@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#160c29">
+<title>Crya App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px 15px 100px;
+ background:radial-gradient(circle at top,#55258b,#180e2b 55%,#0e0919);
+ color:white;font-family:Arial,sans-serif;
+ min-height:100vh
+}
+header{display:flex;justify-content:space-between;align-items:center;margin:10px 0 25px}
+.logo{font-size:28px;font-weight:900}
+.logo span{color:#c18aff}
+.avatar{background:linear-gradient(135deg,#b77aff,#6125b4);padding:13px;border-radius:16px}
+.balance,.card{
+ background:linear-gradient(145deg,#30204b,#201431);
+ border:1px solid #ffffff16;border-radius:22px;
+ padding:18px;margin-bottom:14px;
+ box-shadow:0 8px 25px #0004
+}
+.balance{background:linear-gradient(120deg,#8746d8,#50228d)}
+.small{color:#d6c3ed;font-size:13px}
+.amount{font-size:32px;font-weight:900;margin-top:8px}
+h2{font-size:20px;margin:25px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gift{font-size:42px}
+button{
+ border:0;border-radius:13px;padding:12px;
+ background:linear-gradient(100deg,#b477ff,#793bd0);
+ color:white;font-weight:bold;width:100%;font-size:14px
+}
+button:active{transform:scale(.97)}
+.price{color:#d4aaff;margin:7px 0 12px;font-size:13px}
+.page{display:none}.page.active{display:block}
+.wheel{
+ width:180px;height:180px;border-radius:50%;
+ margin:20px auto;
+ display:grid;place-items:center;font-size:45px;
+ background:conic-gradient(#a65cff 0 45deg,#46216e 45deg 90deg,#c18aff 90deg 135deg,#46216e 135deg 180deg,#a65cff 180deg 225deg,#46216e 225deg 270deg,#c18aff 270deg 315deg,#46216e 315deg);
+ border:8px solid #e0baff;
+ box-shadow:0 0 30px #a65cff77;
+ transition:transform 3s cubic-bezier(.12,.75,.15,1)
+}
+.tabs{
+ position:fixed;bottom:0;left:0;right:0;
+ display:flex;justify-content:space-around;
+ background:#170e27ee;backdrop-filter:blur(15px);
+ padding:12px 3px 22px;border-top:1px solid #ffffff20
+}
+.tabs button{background:none;color:#c5addf;padding:5px;font-size:11px;width:24%}
+.tabs button b{display:block;font-size:21px;margin-bottom:5px}
+.tabs button.active{color:#d4a2ff}
+.empty{text-align:center;color:#bba7d4;padding:25px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">crya<span>app</span></div>
+ <div class="avatar">💜</div>
+</header>
+
+<div class="balance">
+ <div class="small">ТВОЙ БАЛАНС</div>
+ <div class="amount"><span id="balance">250</span> ⭐</div>
+ <div class="small">Виртуальные звёзды</div>
+</div>
+
+<section class="page active" id="home">
+ <h2>Добро пожаловать ✨</h2>
+ <div class="card">
+  <div class="gift">🎁</div>
+  <h3>Магазин подарков</h3>
+  <p class="small">Собирай собственную коллекцию подарков!</p>
+  <button onclick="openPage('gifts')">Открыть магазин</button>
+ </div>
+ <h2>🎡 Rush Wheel</h2>
+ <div class="card" style="text-align:center">
+  <div class="wheel" id="wheel">🎡</div>
+  <p class="small" id="wheelInfo">Бесплатное вращение раз в 24 часа</p>
+  <button id="spinButton" onclick="spin()">Крутить бесплатно</button>
+ </div>
+</section>
+
+<section class="page" id="gifts">
+ <h2>🎁 Подарки</h2>
+ <div class="grid" id="giftList"></div>
+</section>
+
+<section class="page" id="inventory">
+ <h2>📦 Инвентарь</h2>
+ <div class="grid" id="inventoryList"></div>
+</section>
+
+<section class="page" id="profile">
+ <h2>👤 Профиль</h2>
+ <div class="card">
+  <div class="gift">💜</div>
+  <h3 id="username">Гость Crya</h3>
+  <p class="small">Участник Crya App</p>
+  <h3>Баланс: <span id="profileBalance">250</span> ⭐</h3>
+ </div>
+ <p class="small">Все звёзды и подарки виртуальные, без реальной денежной стоимости.</p>
+</section>
+
+<nav class="tabs">
+ <button class="active" onclick="openPage('home',this)"><b>⌂</b>Главная</button>
+ <button onclick="openPage('gifts',this)"><b>🎁</b>Подарки</button>
+ <button onclick="openPage('inventory',this)"><b>📦</b>Инвентарь</button>
+ <button onclick="openPage('profile',this)"><b>👤</b>Профиль</button>
+</nav>
+
+<script>
+const tg=window.Telegram?.WebApp;
+tg?.ready();tg?.expand();
+
+let balance=Number(localStorage.getItem('cryaBalance')||250);
+let inventory=JSON.parse(localStorage.getItem('cryaInventory')||'[]');
+let lastSpin=Number(localStorage.getItem('cryaLastSpin')||0);
+
+const gifts=[
+ {name:'Лоли',emoji:'🧸',price:150},
+ {name:'Мишка',emoji:'🐻',price:15},
+ {name:'Коробка',emoji:'🎁',price:25},
+ {name:'Носок',emoji:'🧦',price:240},
+ {name:'Колечко',emoji:'💍',price:100}
+];
+
+function save(){
+ localStorage.setItem('cryaBalance',balance);
+ localStorage.setItem('cryaInventory',JSON.stringify(inventory));
+ document.getElementById('balance').textContent=balance;
+ document.getElementById('profileBalance').textContent=balance;
+ renderInventory();
+}
+
+function renderGifts(){
+ document.getElementById('giftList').innerHTML=gifts.map((g,i)=>`
+ <div class="card">
+  <div class="gift">${g.emoji}</div>
+  <h3>${g.name}</h3>
+  <div class="price">${g.price} ⭐</div>
+  <button onclick="buyGift(${i})">Получить</button>
+ </div>`).join('');
+}
+
+function buyGift(i){
+ const g=gifts[i];
+ if(balance<g.price){alert('Недостаточно звёзд!');return}
+ balance-=g.price;
+ inventory.push(g);
+ save();
+ alert('Подарок добавлен в инвентарь! 🎉');
+}
+
+function renderInventory(){
+ const el=document.getElementById('inventoryList');
+ if(!inventory.length){
+  el.innerHTML='<div class="empty" style="grid-column:1/-1">Пока пусто 💜</div>';
+  return;
+ }
+ el.innerHTML=inventory.map(g=>`
+ <div class="card">
+  <div class="gift">${g.emoji}</div>
+  <h3>${g.name}</h3>
+  <div class="small">В коллекции</div>
+ </div>`).join('');
+}
+
+function openPage(id,btn){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+ if(btn)btn.classList.add('active');
+ else document.querySelectorAll('.tabs button')[0].classList.add('active');
+}
+
+function spin(){
+ const now=Date.now();
+ if(now-lastSpin<86400000){
+  alert('Следующее вращение будет доступно позже!');
+  return;
+ }
+ lastSpin=now;
+ localStorage.setItem('cryaLastSpin',lastSpin);
+ const wheel=document.getElementById('wheel');
+ const btn=document.getElementById('spinButton');
+ btn.disabled=true;
+ wheel.style.transform='rotate(1440deg)';
+ setTimeout
